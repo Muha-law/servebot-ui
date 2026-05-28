@@ -1,0 +1,903 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ServeBot — Campus Kitchen</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            chowGreen: {
+              50:  '#F0F9F4',
+              100: '#E1F3EA',
+              500: '#005C2B',
+              600: '#004D24',
+              700: '#003F1D',
+            },
+            brandOrange: {
+              50:  '#FFF5F0',
+              100: '#FFE6D5',
+              500: '#FF5B00',
+              600: '#E04F00',
+            },
+            stoneBg: {
+              25:  '#FAF9F6',
+              50:  '#F5F4F0',
+              100: '#EFECE6',
+              200: '#E1DDD5',
+            }
+          },
+          fontFamily: {
+            sans:    ['"Plus Jakarta Sans"', 'sans-serif'],
+            display: ['"Space Grotesk"',     'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    html, body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+    .screen-container {
+      transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1), transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .press-effect { transition: transform 100ms ease, background-color 150ms ease, border-color 150ms ease; }
+    .press-effect:active { transform: scale(0.97); }
+
+    @keyframes soft-bounce {
+      0%, 100% { transform: translateY(0px); }
+      50%      { transform: translateY(-6px); }
+    }
+    .animate-friendly-bounce { animation: soft-bounce 5s ease-in-out infinite; }
+
+    @keyframes cute-blink {
+      0%, 90%, 100% { transform: scaleY(1); }
+      95%           { transform: scaleY(0.1); }
+    }
+    .animate-cute-eyes { animation: cute-blink 4.5s ease-in-out infinite; transform-origin: center; }
+
+    @keyframes ambient-pulse {
+      0%, 100% { opacity: 0.55; }
+      50%      { opacity: 1; }
+    }
+    .ambient-glow { animation: ambient-pulse 4s ease-in-out infinite; }
+
+    @keyframes mouth-talk {
+      0%, 100% { transform: scaleY(1); }
+      50%      { transform: scaleY(0.7); }
+    }
+    .animate-mouth { animation: mouth-talk 2.8s ease-in-out infinite; transform-origin: center; }
+
+    .eye-transition { transition: all 400ms cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="bg-stoneBg-25 text-stone-900 font-sans h-screen overflow-hidden select-none">
+
+  <!-- Fullscreen container, no bezel -->
+  <div class="relative w-full h-screen bg-white flex flex-col overflow-hidden">
+
+    <!-- ============================================================ -->
+    <!--   TOP STATUS BAR (always visible)                              -->
+    <!-- ============================================================ -->
+    <div class="flex shrink-0 w-full h-7 bg-[#1C1C19] items-center justify-between px-5 text-[10px] text-stone-400 z-30 font-medium">
+      <div class="flex items-center gap-1.5">
+        <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span class="text-stone-300 font-semibold">ServeBot Online</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="header-systime" class="text-stone-300 font-semibold">12:35 PM</span>
+        <span class="text-stone-300">🔋 98%</span>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!--   BRAND HEADER (hidden on idle)                                -->
+    <!-- ============================================================ -->
+    <header id="global-header" class="hidden bg-white border-b border-stone-100 py-3 px-4 items-center justify-between sticky top-0 z-20 shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-chowGreen-500 flex items-center justify-center shadow-sm">
+          <span class="text-lg">🍲</span>
+        </div>
+        <div>
+          <h1 class="font-display font-bold text-[15px] text-stone-900 leading-none">Campus Kitchen</h1>
+          <p class="text-[10px] text-stone-400 mt-1 font-semibold uppercase tracking-wider">Robot delivery</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1 bg-chowGreen-50 text-chowGreen-500 px-2.5 py-1 rounded-full text-[10.5px] font-bold border border-chowGreen-500/10">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span id="header-table-name">Table 4</span>
+      </div>
+    </header>
+
+    <!-- ============================================================ -->
+    <!--   SCREEN 1: IDLE / BELLABOT-STYLE FACE                         -->
+    <!-- ============================================================ -->
+    <div id="screen-idle" class="screen-container flex-1 flex flex-col bg-[#0A1929] overflow-hidden relative cursor-pointer">
+
+      <!-- Ambient depth glows -->
+      <div class="absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,_rgba(0,229,255,0.18)_0%,_transparent_55%)] pointer-events-none ambient-glow"></div>
+      <div class="absolute inset-0 bg-[radial-gradient(circle_at_50%_95%,_rgba(0,229,255,0.08)_0%,_transparent_50%)] pointer-events-none"></div>
+
+      <!-- Top brand pill -->
+      <div class="absolute inset-x-0 top-7 flex justify-center z-10 pointer-events-none">
+        <div class="bg-white/5 backdrop-blur-sm border border-cyan-500/20 text-cyan-300 text-[10.5px] font-bold px-3.5 py-1.5 rounded-full flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+          <span class="tracking-widest">CAMPUS KITCHEN</span>
+        </div>
+      </div>
+
+      <!-- Face area -->
+      <div class="flex-1 flex flex-col items-center justify-center relative">
+
+        <svg viewBox="0 0 500 300" class="w-full max-w-[480px] px-6 animate-friendly-bounce">
+          <defs>
+            <filter id="cyan-glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="4.5" result="blur"/>
+              <feMerge>
+                <feMergeNode in="blur"/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+          </defs>
+
+          <!-- LEFT EYE -->
+          <g id="eye-group-left" transform="translate(170, 130)">
+            <!-- Normal state: ring -->
+            <circle id="eye-ring-left" cx="0" cy="0" r="54" stroke="#00E5FF" stroke-width="9" fill="none"
+                    filter="url(#cyan-glow)" class="eye-transition animate-cute-eyes"/>
+            <!-- Happy state: arc (hidden by default) -->
+            <path id="eye-happy-left" d="M -52 18 Q 0 -38 52 18" stroke="#FFC83D" stroke-width="10"
+                  stroke-linecap="round" fill="none" opacity="0" filter="url(#cyan-glow)"
+                  class="eye-transition"/>
+            <!-- Sleepy state: flat line -->
+            <line id="eye-sleepy-left" x1="-48" y1="0" x2="48" y2="0" stroke="#7DD3FC" stroke-width="9"
+                  stroke-linecap="round" opacity="0" filter="url(#cyan-glow)" class="eye-transition"/>
+            <!-- Pupil dot -->
+            <circle id="pupil-left" cx="0" cy="0" r="6" fill="#00E5FF"
+                    filter="url(#cyan-glow)" class="eye-transition"
+                    style="transition: cx 600ms ease, cy 600ms ease, opacity 200ms ease;"/>
+            <!-- Character marks under eye (the BellaBot detail) -->
+            <g id="marks-left" class="eye-transition">
+              <line x1="-14" y1="72" x2="-14" y2="82" stroke="#00E5FF" stroke-width="4.5"
+                    stroke-linecap="round" filter="url(#cyan-glow)"/>
+              <line x1="10" y1="70" x2="14" y2="80" stroke="#00E5FF" stroke-width="4.5"
+                    stroke-linecap="round" filter="url(#cyan-glow)"/>
+            </g>
+          </g>
+
+          <!-- RIGHT EYE -->
+          <g id="eye-group-right" transform="translate(330, 130)">
+            <circle id="eye-ring-right" cx="0" cy="0" r="54" stroke="#00E5FF" stroke-width="9" fill="none"
+                    filter="url(#cyan-glow)" class="eye-transition animate-cute-eyes"/>
+            <path id="eye-happy-right" d="M -52 18 Q 0 -38 52 18" stroke="#FFC83D" stroke-width="10"
+                  stroke-linecap="round" fill="none" opacity="0" filter="url(#cyan-glow)"
+                  class="eye-transition"/>
+            <line id="eye-sleepy-right" x1="-48" y1="0" x2="48" y2="0" stroke="#7DD3FC" stroke-width="9"
+                  stroke-linecap="round" opacity="0" filter="url(#cyan-glow)" class="eye-transition"/>
+            <circle id="pupil-right" cx="0" cy="0" r="6" fill="#00E5FF"
+                    filter="url(#cyan-glow)" class="eye-transition"
+                    style="transition: cx 600ms ease, cy 600ms ease, opacity 200ms ease;"/>
+            <g id="marks-right" class="eye-transition">
+              <line x1="-14" y1="70" x2="-10" y2="80" stroke="#00E5FF" stroke-width="4.5"
+                    stroke-linecap="round" filter="url(#cyan-glow)"/>
+              <line x1="12" y1="72" x2="12" y2="82" stroke="#00E5FF" stroke-width="4.5"
+                    stroke-linecap="round" filter="url(#cyan-glow)"/>
+            </g>
+          </g>
+
+          <!-- MOUTH -->
+          <g transform="translate(250, 250)">
+            <path id="mouth-path" d="M -30 0 Q -15 14 0 0 Q 15 14 30 0"
+                  stroke="#00E5FF" stroke-width="5.5" fill="none" stroke-linecap="round"
+                  filter="url(#cyan-glow)" class="eye-transition"/>
+          </g>
+        </svg>
+
+        <!-- Speech bubble -->
+        <div class="bg-cyan-500/10 backdrop-blur-sm border border-cyan-500/20 rounded-2xl px-5 py-3 max-w-[320px] text-center mt-4 transition-all duration-300">
+          <p class="text-[11px] font-bold text-cyan-300 uppercase tracking-widest mb-0.5" id="expression-tag">Hi there!</p>
+          <p class="text-[13px] text-cyan-100/90 font-medium leading-relaxed" id="expression-sentence">I'm ServeBot. Tap my screen to start ordering.</p>
+        </div>
+      </div>
+
+      <!-- Bottom CTA -->
+      <div class="mt-auto pb-7 text-center shrink-0 flex flex-col items-center gap-3 z-10 px-6">
+        <div class="flex items-center gap-2 bg-cyan-500/10 border border-cyan-500/30 px-5 py-2.5 rounded-full">
+          <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-cyan-400"></span>
+          </span>
+          <span class="text-[11.5px] font-extrabold text-cyan-300 tracking-widest font-display uppercase">Touch screen to start</span>
+        </div>
+        <div class="text-[10px] text-cyan-500/40 font-semibold uppercase tracking-wider">
+          Campus Kitchen • Powered by ServeBot
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!--   SCREEN 2: TABLES                                             -->
+    <!-- ============================================================ -->
+    <div id="screen-tables" class="screen-container flex-1 overflow-y-auto no-scrollbar flex flex-col bg-stoneBg-25 p-5 hidden opacity-0 translate-y-3">
+
+      <button onclick="backToIdleFace()" class="self-start text-stone-400 hover:text-stone-700 flex items-center gap-1.5 py-1 mb-3 text-xs font-bold">
+        ← Cancel
+      </button>
+
+      <div class="mb-5 text-left">
+        <span class="text-[10.5px] font-bold uppercase tracking-wider text-chowGreen-500 bg-chowGreen-100 px-3 py-1 rounded-full inline-block mb-2">Step 1 of 2</span>
+        <h2 class="font-display text-2xl font-extrabold text-stone-900 tracking-tight leading-tight">Where are you seated?</h2>
+        <p class="text-xs text-stone-500 mt-1">Pick your table and we'll deliver your meal here.</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3.5 mb-6" id="table-grid">
+        <!-- Tables populated by JS -->
+      </div>
+
+      <div class="mt-auto py-2 text-center">
+        <p class="text-[11px] text-stone-400 font-medium">
+          Need help? Our attendants are nearby.
+        </p>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!--   SCREEN 3: MENU                                               -->
+    <!-- ============================================================ -->
+    <div id="screen-menu" class="screen-container flex-1 flex flex-col bg-white hidden opacity-0 translate-y-3 overflow-hidden">
+
+      <!-- Hero cover banner (gradient, no broken images) -->
+      <div class="relative w-full h-44 shrink-0 overflow-hidden flex flex-col justify-end"
+           style="background: linear-gradient(135deg, #005C2B 0%, #14782F 50%, #FF5B00 130%);">
+
+        <!-- Decorative floating food emojis -->
+        <span class="absolute top-6 right-6 text-7xl opacity-20 rotate-12">🍛</span>
+        <span class="absolute top-14 right-28 text-4xl opacity-15 -rotate-12">🍲</span>
+        <span class="absolute bottom-20 right-40 text-5xl opacity-15 rotate-6">🥘</span>
+
+        <!-- Back button overlay -->
+        <button onclick="changeTableWaypoint()" class="absolute top-4 left-4 w-9 h-9 rounded-full bg-white/95 flex items-center justify-center shadow-lg press-effect">
+          <svg class="w-5 h-5 text-stone-800" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+          </svg>
+        </button>
+
+        <!-- Table change pill overlay -->
+        <button onclick="changeTableWaypoint()" class="absolute top-4 right-4 bg-white/95 border border-stone-100 text-stone-800 rounded-full px-3 py-1.5 shadow-lg flex items-center gap-1.5 press-effect">
+          <span class="bg-brandOrange-500 text-white text-[10.5px] font-extrabold px-2 py-0.5 rounded-full" id="active-table-badge">T-4</span>
+          <span class="text-[11.5px] font-bold text-stone-700">Change</span>
+        </button>
+
+        <!-- Restaurant metadata overlay -->
+        <div class="p-4 relative z-10 text-white">
+          <div class="flex items-center gap-1.5 mb-1.5">
+            <span class="bg-amber-400 text-stone-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1">⭐ 4.8 (200+)</span>
+            <span class="bg-white/20 backdrop-blur-sm text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full">🤖 Robot delivery</span>
+          </div>
+          <h3 class="font-display font-extrabold text-2xl tracking-tight text-white">Campus Kitchen</h3>
+          <p class="text-[11.5px] text-stone-200 font-medium mt-1">🍛 Nigerian classics • 🥘 Soups & swallows • 🥤 Refreshing drinks</p>
+        </div>
+      </div>
+
+      <!-- Search bar (visual) -->
+      <div class="px-4 py-3 bg-stoneBg-25 border-b border-stone-100 shrink-0">
+        <div class="flex items-center gap-3 bg-white border border-stone-200/80 rounded-xl px-3.5 py-2.5 shadow-sm">
+          <svg class="w-4 h-4 text-stone-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input type="text" placeholder="Search the menu..." class="text-xs bg-transparent text-stone-700 placeholder-stone-400 font-semibold focus:outline-none w-full" disabled />
+        </div>
+      </div>
+
+      <!-- Category pills -->
+      <div class="flex gap-2.5 px-4 py-3 bg-white shrink-0 overflow-x-auto no-scrollbar border-b border-stone-100">
+        <button onclick="filterMenu('all')" id="cat-all" class="cat-pill press-effect bg-stone-900 text-white text-xs font-extrabold px-4 py-2 rounded-full shadow-sm whitespace-nowrap focus:outline-none">All</button>
+        <button onclick="filterMenu('rice')" id="cat-rice" class="cat-pill press-effect bg-stone-100 text-stone-600 text-xs font-bold px-4 py-2 rounded-full whitespace-nowrap focus:outline-none">🍛 Rice</button>
+        <button onclick="filterMenu('traditional')" id="cat-traditional" class="cat-pill press-effect bg-stone-100 text-stone-600 text-xs font-bold px-4 py-2 rounded-full whitespace-nowrap focus:outline-none">🥣 Traditional</button>
+        <button onclick="filterMenu('drinks')" id="cat-drinks" class="cat-pill press-effect bg-stone-100 text-stone-600 text-xs font-bold px-4 py-2 rounded-full whitespace-nowrap focus:outline-none">🥤 Drinks</button>
+      </div>
+
+      <!-- Menu list -->
+      <div id="menu-cards-container" class="flex-1 overflow-y-auto no-scrollbar p-4 pb-36 space-y-3">
+        <!-- Items populated by JS -->
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!--   STICKY CHECKOUT (overlay on menu)                            -->
+    <!-- ============================================================ -->
+    <div id="sticky-checkout" class="absolute bottom-5 left-4 right-4 bg-chowGreen-500 text-white p-3.5 rounded-2xl shadow-[0_15px_30px_rgba(0,92,43,0.3)] flex items-center justify-between z-30 transform translate-y-36 opacity-0 pointer-events-none transition-all duration-300">
+      <div class="leading-none text-left pl-1.5">
+        <p id="total-qty-badge" class="text-[10px] font-bold uppercase tracking-wider text-emerald-100">0 items added</p>
+        <p id="total-price-badge" class="text-lg font-display font-extrabold text-white mt-1">₦0</p>
+      </div>
+      <button onclick="processOrderCheckout()" class="press-effect flex items-center gap-1.5 bg-amber-400 hover:bg-amber-500 text-[11.5px] font-extrabold tracking-wider uppercase text-stone-900 py-3 px-5 rounded-xl shadow-lg focus:outline-none">
+        <span>Checkout</span>
+        <svg class="w-4 h-4 text-stone-900" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- ============================================================ -->
+    <!--   SCREEN 4: HANDOFF / QR                                       -->
+    <!-- ============================================================ -->
+    <div id="screen-handoff" class="screen-container flex-1 overflow-y-auto no-scrollbar flex flex-col bg-stoneBg-25 p-5 hidden opacity-0 translate-y-3">
+
+      <div class="text-left mb-3">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full inline-block mb-1.5">Almost done</span>
+        <h2 class="font-display text-2xl font-extrabold text-stone-900 tracking-tight leading-tight">Scan to pay</h2>
+        <p class="text-xs text-stone-500 mt-1">Scan with your phone to pay and track your order on the way.</p>
+      </div>
+
+      <!-- QR card -->
+      <div class="my-2.5 flex flex-col items-center justify-center bg-white border border-stone-200/60 p-5 rounded-3xl shadow-sm">
+        <div class="bg-white border-2 border-stone-100 rounded-2xl p-3 relative overflow-hidden flex items-center justify-center w-48 h-48">
+          <canvas id="live-checkout-qr"></canvas>
+        </div>
+        <span class="text-[11px] font-bold text-stone-500 uppercase tracking-widest mt-3" id="handoff-order-label">Order #ORD-1358</span>
+        <p class="text-[11px] text-stone-400 mt-1">Open your phone camera to scan</p>
+      </div>
+
+      <!-- Receipt card -->
+      <div class="bg-white border border-stone-200/80 rounded-2xl p-4 text-left shadow-sm w-full mb-3">
+        <div class="flex justify-between items-center pb-2 border-b border-stone-100 border-dashed text-stone-500 text-[10.5px] font-bold">
+          <span>Delivering to</span>
+          <span class="font-extrabold text-brandOrange-500" id="handoff-badge-table">Table 4</span>
+        </div>
+
+        <div id="handoff-items-summary" class="space-y-2 text-xs text-stone-600 py-3 max-h-28 overflow-y-auto no-scrollbar font-medium">
+          <!-- Items populated by JS -->
+        </div>
+
+        <div class="flex justify-between items-center pt-3 border-t border-stone-100 font-extrabold text-stone-900 text-sm">
+          <span>Total</span>
+          <span id="handoff-price" class="font-display font-extrabold text-lg text-chowGreen-500">₦0</span>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="mt-auto px-1">
+        <p class="text-[11px] text-stone-400 font-medium leading-relaxed italic">
+          Once payment is confirmed, ServeBot will bring your order to your table.
+        </p>
+        <div class="mt-3.5 pt-3.5 border-t border-stone-200 flex items-center justify-between text-[11px] font-bold text-stone-400">
+          <span>Auto-reset in <span id="reset-counter-txt" class="font-extrabold text-brandOrange-500">30s</span></span>
+          <button onclick="finishOrderAndReset()" class="text-xs font-bold text-chowGreen-500 hover:text-chowGreen-600 underline focus:outline-none">
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ============================================================
+    //   MENU DATA — edit items, prices, descriptions here
+    // ============================================================
+    const menuData = [
+      { id: 'jollof',      name: 'Jollof Rice',          category: 'rice',
+        price: 2500, emoji: '🍛', desc: 'Smoky party-style jollof with mixed vegetables and choice of protein.',
+        badge: '🔥 Best Seller', badgeClass: 'bg-red-50 text-red-600 border border-red-100',
+        gradient: 'linear-gradient(135deg, #FFB088 0%, #E63946 100%)' },
+
+      { id: 'fried_rice',  name: 'Fried Rice & Chicken', category: 'rice',
+        price: 3000, emoji: '🍗', desc: 'Colourful fried rice with carrots, green peas, and grilled chicken.',
+        badge: '⭐ Top Choice', badgeClass: 'bg-amber-50 text-amber-600 border border-amber-100',
+        gradient: 'linear-gradient(135deg, #FFE08A 0%, #FF9E45 100%)' },
+
+      { id: 'pounded_yam', name: 'Pounded Yam & Egusi',  category: 'traditional',
+        price: 3500, emoji: '🥣', desc: 'Smooth pounded yam with rich melon-seed egusi soup and assorted meat.',
+        badge: '🥣 Traditional', badgeClass: 'bg-stone-50 text-stone-700 border border-stone-200',
+        gradient: 'linear-gradient(135deg, #FFF1D0 0%, #D4B581 100%)' },
+
+      { id: 'amala',       name: 'Amala & Ewedu',        category: 'traditional',
+        price: 2800, emoji: '🍲', desc: 'Soft amala paired with smooth ewedu and rich gbegiri.',
+        gradient: 'linear-gradient(135deg, #E8DCC8 0%, #8B6F47 100%)' },
+
+      { id: 'suya',        name: 'Suya Platter',         category: 'traditional',
+        price: 4000, emoji: '🍢', desc: 'Spicy grilled beef skewers, fresh onions, tomatoes, and yaji pepper mix.',
+        badge: '🌶️ Spicy', badgeClass: 'bg-red-50 text-red-600 border border-red-100',
+        gradient: 'linear-gradient(135deg, #FFB088 0%, #C04020 100%)' },
+
+      { id: 'moi_moi',     name: 'Moi Moi',              category: 'traditional',
+        price: 1500, emoji: '🫘', desc: 'Steamed bean pudding wrapped in banana leaf, light and savoury.',
+        badge: '🌱 Vegetarian', badgeClass: 'bg-green-50 text-green-600 border border-green-100',
+        gradient: 'linear-gradient(135deg, #FFEB8A 0%, #C0A14A 100%)' },
+
+      { id: 'zobo',        name: 'Zobo Drink',           category: 'drinks',
+        price: 500, emoji: '🥤', desc: 'Chilled hibiscus drink with ginger, pineapple, and a hint of clove.',
+        badge: '🌱 Fresh', badgeClass: 'bg-pink-50 text-pink-600 border border-pink-100',
+        gradient: 'linear-gradient(135deg, #FFC0CB 0%, #C8284A 100%)' },
+
+      { id: 'chapman',     name: 'Chapman',              category: 'drinks',
+        price: 800, emoji: '🍹', desc: 'Classic Nigerian cocktail: grenadine, soda, citrus, and cucumber.',
+        badge: '⭐ Classic', badgeClass: 'bg-amber-50 text-amber-600 border border-amber-100',
+        gradient: 'linear-gradient(135deg, #FFD0AA 0%, #FF6B45 100%)' },
+    ];
+
+    // ============================================================
+    //   TABLE DATA
+    // ============================================================
+    const tableData = [
+      { num: 1, label: 'Window seat'    },
+      { num: 2, label: 'Lounge'         },
+      { num: 3, label: 'Garden side'    },
+      { num: 4, label: 'Inner booth'    },
+      { num: 5, label: 'Courtyard'      },
+      { num: 6, label: 'Corner alcove'  },
+    ];
+
+    // ============================================================
+    //   STATE
+    // ============================================================
+    let dbState = {
+      selectedTable: null,
+      cart: {},
+      curScreen: 'idle',
+      activeCategory: 'all',
+      inactivityTimer: null,
+      resetHandoffTimer: null,
+      expressionTimer: null,
+    };
+
+    function pad2(n) { return String(n).padStart(2, '0'); }
+
+    // ============================================================
+    //   CLOCK
+    // ============================================================
+    function syncHardwareClock() {
+      const now = new Date();
+      let hrs = now.getHours();
+      const mins = now.getMinutes().toString().padStart(2, '0');
+      const ampm = hrs >= 12 ? 'PM' : 'AM';
+      let displayHrs = hrs % 12; displayHrs = displayHrs ? displayHrs : 12;
+      const el = document.getElementById('header-systime');
+      if (el) el.innerText = `${displayHrs}:${mins} ${ampm}`;
+    }
+    setInterval(syncHardwareClock, 20000);
+    syncHardwareClock();
+
+    // ============================================================
+    //   SCREEN ROUTER
+    // ============================================================
+    function shiftToScreen(targetId) {
+      resetInactivityWatcher();
+
+      const active = document.querySelector('.screen-container:not(.hidden)');
+      const target = document.getElementById(targetId);
+      if (!target) return;
+
+      const header = document.getElementById('global-header');
+      if (targetId === 'screen-idle') {
+        header.classList.add('hidden');
+        header.classList.remove('flex');
+      } else {
+        header.classList.remove('hidden');
+        header.classList.add('flex');
+      }
+
+      const stickyBar = document.getElementById('sticky-checkout');
+      if (targetId === 'screen-menu' && totalCartQuantity() > 0) {
+        stickyBar.classList.remove('translate-y-36', 'opacity-0', 'pointer-events-none');
+      } else {
+        stickyBar.classList.add('translate-y-36', 'opacity-0', 'pointer-events-none');
+      }
+
+      if (active && active.id !== targetId) {
+        active.classList.add('opacity-0', 'translate-y-3');
+        setTimeout(() => {
+          active.classList.add('hidden');
+          target.classList.remove('hidden');
+          void target.offsetWidth;
+          target.classList.remove('opacity-0', 'translate-y-3');
+          dbState.curScreen = targetId.replace('screen-', '');
+        }, 180);
+      } else {
+        target.classList.remove('hidden', 'opacity-0', 'translate-y-3');
+        dbState.curScreen = targetId.replace('screen-', '');
+      }
+    }
+
+    // ============================================================
+    //   INACTIVITY → BACK TO IDLE
+    // ============================================================
+    function resetInactivityWatcher() {
+      if (dbState.inactivityTimer) clearTimeout(dbState.inactivityTimer);
+      if (dbState.curScreen === 'handoff' || dbState.curScreen === 'idle') return;
+
+      dbState.inactivityTimer = setTimeout(triggerInactivityLogout, 60000);
+    }
+    window.addEventListener('click', resetInactivityWatcher);
+    window.addEventListener('touchstart', resetInactivityWatcher);
+
+    function triggerInactivityLogout() {
+      dbState.cart = {};
+      dbState.selectedTable = null;
+      shiftToScreen('screen-idle');
+      setRobotMood('normal', 'Standby', 'Screen reset. Tap me to start a new order.');
+    }
+
+    // ============================================================
+    //   TABLE GRID
+    // ============================================================
+    function renderTables() {
+      const grid = document.getElementById('table-grid');
+      grid.innerHTML = '';
+      tableData.forEach(t => {
+        grid.insertAdjacentHTML('beforeend', `
+          <button data-table="${t.num}" onclick="selectTableIndex(${t.num})"
+                  class="press-effect bg-white border border-stone-200 hover:border-brandOrange-500 rounded-2xl p-4 transition-all duration-200 text-left shadow-sm flex flex-col justify-between h-[150px] group focus:outline-none">
+            <div class="w-full flex items-center justify-between">
+              <span class="bg-stone-50 px-2 py-0.5 rounded text-[9.5px] font-bold text-stone-500 group-hover:text-brandOrange-500 group-hover:bg-brandOrange-50">TABLE ${pad2(t.num)}</span>
+            </div>
+            <div class="text-left">
+              <h3 class="font-display font-extrabold text-stone-900 text-xl group-hover:text-brandOrange-500">${pad2(t.num)}</h3>
+              <p class="text-[11px] text-stone-400 font-medium mt-1">${t.label}</p>
+            </div>
+          </button>
+        `);
+      });
+    }
+
+    function selectTableIndex(tableNum) {
+      dbState.selectedTable = tableNum;
+
+      document.querySelectorAll('#table-grid button').forEach(el => {
+        const n = parseInt(el.getAttribute('data-table'));
+        if (n === tableNum) {
+          el.classList.add('border-brandOrange-500', 'bg-brandOrange-50', 'ring-2', 'ring-brandOrange-500/10');
+        } else {
+          el.classList.remove('border-brandOrange-500', 'bg-brandOrange-50', 'ring-2', 'ring-brandOrange-500/10');
+        }
+      });
+
+      document.getElementById('active-table-badge').innerText = `T-${tableNum}`;
+      document.getElementById('header-table-name').innerText = `Table ${tableNum}`;
+      document.getElementById('handoff-badge-table').innerText = `Table ${tableNum}`;
+
+      setTimeout(() => {
+        shiftToScreen('screen-menu');
+        populateDynamicMenu();
+      }, 220);
+    }
+
+    function changeTableWaypoint() { shiftToScreen('screen-tables'); }
+    function backToIdleFace() { shiftToScreen('screen-idle'); }
+
+    // ============================================================
+    //   MENU
+    // ============================================================
+    function populateDynamicMenu() {
+      const container = document.getElementById('menu-cards-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const items = menuData.filter(item =>
+        dbState.activeCategory === 'all' ? true : item.category === dbState.activeCategory
+      );
+
+      if (items.length === 0) {
+        container.innerHTML = `
+          <div class="py-12 text-center">
+            <span class="text-3xl">🍽️</span>
+            <p class="text-xs text-stone-400 mt-2 font-bold">Nothing here yet.</p>
+          </div>`;
+        return;
+      }
+
+      items.forEach(item => {
+        const qty = dbState.cart[item.id] || 0;
+
+        const stepperHtml = qty === 0
+          ? `<button onclick="changeQty('${item.id}', 1)" class="press-effect bg-chowGreen-500 hover:bg-chowGreen-600 text-white rounded-lg text-xs font-extrabold px-3 py-1.5 shadow-sm focus:outline-none flex items-center gap-0.5">
+               <span>Add</span><span>+</span>
+             </button>`
+          : `<div class="flex items-center bg-chowGreen-50 border border-chowGreen-500/10 rounded-xl p-0.5 gap-1.5 shadow-sm">
+               <button onclick="changeQty('${item.id}', -1)" class="w-7 h-7 rounded-lg bg-white border border-stone-100 hover:bg-stone-50 text-stone-700 active:scale-90 flex items-center justify-center text-sm font-extrabold focus:outline-none">−</button>
+               <span class="text-xs font-extrabold font-display text-stone-900 min-w-4 text-center">${qty}</span>
+               <button onclick="changeQty('${item.id}', 1)" class="w-7 h-7 rounded-lg bg-chowGreen-500 text-white hover:bg-chowGreen-600 active:scale-90 flex items-center justify-center text-sm font-extrabold focus:outline-none">+</button>
+             </div>`;
+
+        const badgeHtml = item.badge
+          ? `<span class="text-[9.5px] font-extrabold px-2 py-0.5 rounded-full ${item.badgeClass}">${item.badge}</span>`
+          : '';
+
+        container.insertAdjacentHTML('beforeend', `
+          <div class="bg-white border border-stone-200 rounded-2xl p-3.5 flex gap-3.5 shadow-sm items-stretch">
+            <div class="w-20 h-20 rounded-xl flex items-center justify-center text-[42px] shrink-0" style="background: ${item.gradient};">
+              ${item.emoji}
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <h4 class="font-display font-extrabold text-stone-900 text-[14.5px] leading-tight">${item.name}</h4>
+                  ${badgeHtml}
+                </div>
+                <p class="text-[11px] text-stone-400 mt-1 leading-normal font-medium line-clamp-2">${item.desc}</p>
+              </div>
+              <p class="text-chowGreen-500 font-display font-extrabold text-[14.5px] mt-2">₦${item.price.toLocaleString()}</p>
+            </div>
+            <div class="self-end shrink-0 ml-1">
+              ${stepperHtml}
+            </div>
+          </div>
+        `);
+      });
+    }
+
+    function filterMenu(cat) {
+      dbState.activeCategory = cat;
+      document.querySelectorAll('.cat-pill').forEach(el => {
+        if (el.id === `cat-${cat}`) {
+          el.classList.add('bg-stone-900', 'text-white', 'shadow-sm');
+          el.classList.remove('bg-stone-100', 'text-stone-600');
+        } else {
+          el.classList.remove('bg-stone-900', 'text-white', 'shadow-sm');
+          el.classList.add('bg-stone-100', 'text-stone-600');
+        }
+      });
+      populateDynamicMenu();
+    }
+
+    function changeQty(itemId, amt) {
+      const cur = dbState.cart[itemId] || 0;
+      const target = Math.max(0, cur + amt);
+      if (target === 0) delete dbState.cart[itemId];
+      else dbState.cart[itemId] = target;
+      populateDynamicMenu();
+      syncCheckoutFooter();
+    }
+
+    function totalCartQuantity() {
+      return Object.values(dbState.cart).reduce((a, b) => a + b, 0);
+    }
+
+    function calculateCartTotal() {
+      let t = 0;
+      Object.entries(dbState.cart).forEach(([id, q]) => {
+        const item = menuData.find(m => m.id === id);
+        if (item) t += item.price * q;
+      });
+      return t;
+    }
+
+    function syncCheckoutFooter() {
+      const bar = document.getElementById('sticky-checkout');
+      const q = totalCartQuantity();
+      if (q > 0) {
+        bar.classList.remove('translate-y-36', 'opacity-0', 'pointer-events-none');
+        document.getElementById('total-price-badge').innerText = `₦${calculateCartTotal().toLocaleString()}`;
+        document.getElementById('total-qty-badge').innerText = `${q} item${q === 1 ? '' : 's'} added`;
+      } else {
+        bar.classList.add('translate-y-36', 'opacity-0', 'pointer-events-none');
+      }
+    }
+
+    // ============================================================
+    //   CHECKOUT → QR HANDOFF
+    // ============================================================
+    function newOrderId() {
+      return `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
+    }
+
+    function processOrderCheckout() {
+      if (totalCartQuantity() === 0) return;
+
+      const orderId = newOrderId();
+      const total = calculateCartTotal();
+      const table = dbState.selectedTable || 1;
+
+      document.getElementById('handoff-order-label').innerText = `Order #${orderId}`;
+      document.getElementById('handoff-price').innerText = `₦${total.toLocaleString()}`;
+
+      const summary = document.getElementById('handoff-items-summary');
+      summary.innerHTML = '';
+      Object.entries(dbState.cart).forEach(([id, q]) => {
+        const item = menuData.find(m => m.id === id);
+        if (item) {
+          summary.insertAdjacentHTML('beforeend', `
+            <div class="flex justify-between items-center text-xs text-stone-700 font-semibold">
+              <span class="flex items-center gap-1.5">
+                <span class="text-base">${item.emoji}</span>
+                <span>${item.name} <span class="text-chowGreen-500 font-extrabold">× ${q}</span></span>
+              </span>
+              <span class="font-display font-bold">₦${(item.price * q).toLocaleString()}</span>
+            </div>`);
+        }
+      });
+
+      setTimeout(() => {
+        new QRious({
+          element: document.getElementById('live-checkout-qr'),
+          value: `https://campuskitchen.app/track/${orderId}?table=${table}&total=${total}`,
+          size: 160,
+          background: 'white',
+          foreground: '#005C2B',
+          level: 'H'
+        });
+      }, 250);
+
+      shiftToScreen('screen-handoff');
+
+      let count = 30;
+      document.getElementById('reset-counter-txt').innerText = `${count}s`;
+      if (dbState.resetHandoffTimer) clearInterval(dbState.resetHandoffTimer);
+      dbState.resetHandoffTimer = setInterval(() => {
+        count--;
+        document.getElementById('reset-counter-txt').innerText = `${count}s`;
+        if (count <= 0) {
+          clearInterval(dbState.resetHandoffTimer);
+          finishOrderAndReset();
+        }
+      }, 1000);
+
+      setRobotMood('curious', 'Order sent', "Check your phone to pay. I'll bring it shortly.");
+    }
+
+    function finishOrderAndReset() {
+      if (dbState.resetHandoffTimer) clearInterval(dbState.resetHandoffTimer);
+      dbState.cart = {};
+      dbState.selectedTable = null;
+      syncCheckoutFooter();
+      shiftToScreen('screen-idle');
+
+      setRobotMood('happy', 'Enjoy!', 'Thanks for ordering. See you again soon.');
+      setTimeout(() => {
+        if (dbState.curScreen === 'idle') {
+          setRobotMood('normal', 'Hi there!', "I'm ServeBot. Tap anywhere on my screen to start ordering.");
+        }
+      }, 7000);
+    }
+
+    // ============================================================
+    //   ROBOT MASCOT EXPRESSIONS (BellaBot-style)
+    // ============================================================
+    function setRobotMood(mood, tag, sentence) {
+      const ringL   = document.getElementById('eye-ring-left');
+      const ringR   = document.getElementById('eye-ring-right');
+      const happyL  = document.getElementById('eye-happy-left');
+      const happyR  = document.getElementById('eye-happy-right');
+      const sleepyL = document.getElementById('eye-sleepy-left');
+      const sleepyR = document.getElementById('eye-sleepy-right');
+      const pupilL  = document.getElementById('pupil-left');
+      const pupilR  = document.getElementById('pupil-right');
+      const marksL  = document.getElementById('marks-left');
+      const marksR  = document.getElementById('marks-right');
+      const mouth   = document.getElementById('mouth-path');
+      const pill    = document.getElementById('expression-tag');
+      const stxt    = document.getElementById('expression-sentence');
+
+      if (stxt) stxt.innerText = sentence;
+      if (pill) pill.innerText = tag;
+
+      const hide = (el, o) => { if (el) el.setAttribute('opacity', o); };
+
+      if (mood === 'normal') {
+        hide(ringL, 1); hide(ringR, 1);
+        ringL.setAttribute('r', '54'); ringR.setAttribute('r', '54');
+        ringL.setAttribute('stroke', '#00E5FF'); ringR.setAttribute('stroke', '#00E5FF');
+        hide(happyL, 0); hide(happyR, 0);
+        hide(sleepyL, 0); hide(sleepyR, 0);
+        hide(pupilL, 1); hide(pupilR, 1);
+        hide(marksL, 1); hide(marksR, 1);
+        mouth.setAttribute('d', 'M -30 0 Q -15 14 0 0 Q 15 14 30 0');
+        mouth.setAttribute('stroke', '#00E5FF');
+      }
+      else if (mood === 'happy') {
+        hide(ringL, 0); hide(ringR, 0);
+        hide(happyL, 1); hide(happyR, 1);
+        hide(sleepyL, 0); hide(sleepyR, 0);
+        hide(pupilL, 0); hide(pupilR, 0);
+        hide(marksL, 0); hide(marksR, 0);
+        mouth.setAttribute('d', 'M -36 -4 Q 0 28 36 -4');
+        mouth.setAttribute('stroke', '#FFC83D');
+      }
+      else if (mood === 'curious') {
+        hide(ringL, 1); hide(ringR, 1);
+        ringL.setAttribute('r', '62'); ringR.setAttribute('r', '62');
+        ringL.setAttribute('stroke', '#00E5FF'); ringR.setAttribute('stroke', '#00E5FF');
+        hide(happyL, 0); hide(happyR, 0);
+        hide(sleepyL, 0); hide(sleepyR, 0);
+        hide(pupilL, 1); hide(pupilR, 1);
+        hide(marksL, 0); hide(marksR, 0);
+        mouth.setAttribute('d', 'M -10 0 Q 0 -10 10 0 Q 0 10 -10 0');
+        mouth.setAttribute('stroke', '#00E5FF');
+      }
+      else if (mood === 'sleepy') {
+        hide(ringL, 0); hide(ringR, 0);
+        hide(happyL, 0); hide(happyR, 0);
+        hide(sleepyL, 1); hide(sleepyR, 1);
+        hide(pupilL, 0); hide(pupilR, 0);
+        hide(marksL, 0.4); hide(marksR, 0.4);
+        mouth.setAttribute('d', 'M -20 0 L 20 0');
+        mouth.setAttribute('stroke', '#7DD3FC');
+      }
+    }
+
+    function startAutonomousExpressionsFeedback() {
+      const expressions = [
+        { mood: 'normal',  tag: 'Hi there!',     sentence: "I'm ServeBot. Tap my screen to start ordering." },
+        { mood: 'curious', tag: 'Hungry?',       sentence: 'Jollof, suya, pounded yam, and more inside.' },
+        { mood: 'happy',   tag: 'Hot meals',     sentence: 'Hot meals delivered straight to your table.' },
+        { mood: 'normal',  tag: 'Welcome',       sentence: 'Pick a table, order, pay on your phone.' },
+        { mood: 'curious', tag: 'Try me',        sentence: 'Tap anywhere to start your order.' },
+        { mood: 'sleepy',  tag: 'Just resting',  sentence: 'Tap to wake me up!' },
+      ];
+
+      let idx = 0;
+      if (dbState.expressionTimer) clearInterval(dbState.expressionTimer);
+      dbState.expressionTimer = setInterval(() => {
+        if (dbState.curScreen !== 'idle') return;
+        idx = (idx + 1) % expressions.length;
+        const e = expressions[idx];
+        setRobotMood(e.mood, e.tag, e.sentence);
+      }, 7000);
+
+      // Independent pupil drift (every 3-5s) for the "alive" feeling
+      function randomLook() {
+        if (dbState.curScreen !== 'idle') {
+          setTimeout(randomLook, 4000);
+          return;
+        }
+        const looks = [
+          { cx: 0,   cy: 0   },   // center (most common)
+          { cx: 0,   cy: 0   },
+          { cx: -12, cy: -6  },   // up-left
+          { cx: 12,  cy: -6  },   // up-right
+          { cx: -10, cy: 8   },   // down-left
+          { cx: 10,  cy: 8   },   // down-right
+          { cx: 0,   cy: -10 },   // up
+          { cx: 0,   cy: 10  },   // down
+        ];
+        const look = looks[Math.floor(Math.random() * looks.length)];
+        const lP = document.getElementById('pupil-left');
+        const rP = document.getElementById('pupil-right');
+        if (lP && rP) {
+          lP.setAttribute('cx', look.cx); lP.setAttribute('cy', look.cy);
+          rP.setAttribute('cx', look.cx); rP.setAttribute('cy', look.cy);
+        }
+        setTimeout(randomLook, 2800 + Math.random() * 2200);
+      }
+      randomLook();
+    }
+
+    // ============================================================
+    //   BOOT
+    // ============================================================
+    window.onload = () => {
+      renderTables();
+      shiftToScreen('screen-idle');
+      startAutonomousExpressionsFeedback();
+
+      document.getElementById('screen-idle').addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        shiftToScreen('screen-tables');
+      });
+    };
+  </script>
+</body>
+</html>
